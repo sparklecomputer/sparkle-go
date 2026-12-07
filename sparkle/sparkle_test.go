@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -143,6 +144,34 @@ func TestNew(t *testing.T) {
 			t.Error("got no error")
 		}
 	})
+}
+
+func TestOrganizationID(t *testing.T) {
+	tests := []struct {
+		name string
+		opts []ClientOption
+		want []string
+	}{
+		{"none by default", nil, nil},
+		{"empty", []ClientOption{WithOrganizationID("")}, nil},
+		{"set", []ClientOption{WithOrganizationID("org_1")}, []string{"org_1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			c, tr := newTestClient(t, []http.RoundTripper{reply(200, `{}`), sse(true, ping(1))}, tt.opts...)
+			if _, err := c.Me.Get(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := collect(t.Context(), c, nil, 1); err != nil {
+				t.Fatal(err)
+			}
+			for i, r := range tr.sent {
+				if got := r.Header.Values("X-Organization-ID"); !slices.Equal(got, tt.want) {
+					t.Errorf("%s sent %q, want %q", tr.requests()[i], got, tt.want)
+				}
+			}
+		})
+	}
 }
 
 func TestRedirectsAreNotFollowed(t *testing.T) {

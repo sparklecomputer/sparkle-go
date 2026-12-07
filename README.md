@@ -191,6 +191,7 @@ one a `default`.
 | `Connections.Payloads.Rerun(ctx, id, payloadID)`                    | `POST /connections/{id}/payloads/{payload_id}/rerun` |
 | `Events.Stream(ctx, params)`                                        | `GET /events/stream`, test events, for development   |
 | `Me.Get(ctx)`                                                       | `GET /me`                                            |
+| `Organizations.List(ctx)`                                           | `GET /organizations`                                 |
 | `Plan.Get(ctx)`                                                     | `GET /plan`                                          |
 
 Every method but the two `Stream`s also takes `sparkle.WithIdempotencyKey(key)` and
@@ -345,3 +346,13 @@ client, err := sparkle.New(
 ```
 
 Keep live keys on your server: anyone who holds one can act for your organization.
+
+`WithAPIKey` also takes a personal access token, `pat_…`. If you have several organizations, say which
+one to use:
+
+```go
+client, err := sparkle.New(sparkle.WithAPIKey("pat_…"), sparkle.WithOrganizationID("org_…"))
+```
+
+To find the ID, range over `client.Organizations.List(ctx)`, which works without the option. API keys,
+and tokens of people with one organization, don't need it.

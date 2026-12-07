@@ -254,6 +254,9 @@ var calls = map[string]func(context.Context, *sparkle.Client) (any, error){
 	"getMe": func(ctx context.Context, c *sparkle.Client) (any, error) {
 		return c.Me.Get(ctx)
 	},
+	"listOrganizations": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Organizations.ListPage(ctx)
+	},
 	"getPlan": func(ctx context.Context, c *sparkle.Client) (any, error) {
 		return c.Plan.Get(ctx)
 	},

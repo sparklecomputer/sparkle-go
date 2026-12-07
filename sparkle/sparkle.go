@@ -52,15 +52,17 @@ type Client struct {
 	Webhooks    *WebhookService
 	Connections *ConnectionService
 	// Events follows every test conversation of the organization at once, for development.
-	Events *EventService
-	Me     *MeService
-	Plan   *PlanService
+	Events        *EventService
+	Me            *MeService
+	Organizations *OrganizationService
+	Plan          *PlanService
 
-	apiKey     string
-	baseURL    string
-	httpClient *http.Client
-	timeout    time.Duration
-	maxRetries int
+	apiKey         string
+	organizationID string
+	baseURL        string
+	httpClient     *http.Client
+	timeout        time.Duration
+	maxRetries     int
 }
 
 // ClientOption configures a [Client].
@@ -70,6 +72,12 @@ type ClientOption func(*Client)
 // SPARKLE_API_KEY environment variable.
 func WithAPIKey(key string) ClientOption {
 	return func(c *Client) { c.apiKey = key }
+}
+
+// WithOrganizationID sets the organization to act in. Only a personal access token needs it, when you
+// have several organizations; [OrganizationService.List] finds the ID.
+func WithOrganizationID(id string) ClientOption {
+	return func(c *Client) { c.organizationID = id }
 }
 
 // WithBaseURL sets the API's base URL, /public/v1 included, instead of the SPARKLE_BASE_URL
@@ -150,6 +158,7 @@ func New(opts ...ClientOption) (*Client, error) {
 	}
 	c.Events = &EventService{c}
 	c.Me = &MeService{c}
+	c.Organizations = &OrganizationService{c}
 	c.Plan = &PlanService{c}
 	return c, nil
 }

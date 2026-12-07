@@ -2,6 +2,7 @@ package sparkle
 
 import (
 	"context"
+	"iter"
 	"net/http"
 	"time"
 )
@@ -47,6 +48,26 @@ type MeService struct{ client *Client }
 // Get returns the API key or token the client uses, with the company and organization it acts in.
 func (s *MeService) Get(ctx context.Context, opts ...RequestOption) (*Principal, error) {
 	return call[Principal](ctx, s.client, http.MethodGet, endpoint("me"), nil, nil, opts)
+}
+
+// Organization is one the credential in use can act in.
+type Organization struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// OrganizationService lists the organizations the credential in use can act in.
+type OrganizationService struct{ client *Client }
+
+// List yields the organizations you can use, by name; with an API key, the one it belongs to. It works
+// without [WithOrganizationID].
+func (s *OrganizationService) List(ctx context.Context, opts ...RequestOption) iter.Seq2[Organization, error] {
+	return listAll[Organization](ctx, s.client, endpoint("organizations"), nil, opts)
+}
+
+// ListPage returns List's one page, which holds every organization.
+func (s *OrganizationService) ListPage(ctx context.Context, opts ...RequestOption) (*Page[Organization], error) {
+	return listPage[Organization](ctx, s.client, endpoint("organizations"), nil, opts)
 }
 
 // PlanID names a plan.

@@ -110,11 +110,15 @@ func (c *Client) do(
 }
 
 func (c *Client) header(accept string) http.Header {
-	return http.Header{
+	header := http.Header{
 		"X-Api-Key":  {c.apiKey},
 		"Accept":     {accept},
 		"User-Agent": {"sparkle-go"},
 	}
+	if c.organizationID != "" {
+		header.Set("X-Organization-ID", c.organizationID)
+	}
+	return header
 }
 
 func (c *Client) attempt(

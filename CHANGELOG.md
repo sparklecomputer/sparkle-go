@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- `WithOrganizationID`, for a personal access token when you have several organizations
+- `Organizations.List`, the organizations you can use
+
 ## 0.1.0
 
 The first version:
