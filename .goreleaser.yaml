@@ -1,0 +1,32 @@
+version: 2
+
+before:
+  hooks:
+    - go mod tidy
+
+# sparkle-go ships no binaries; goreleaser is used only to cut the GitHub release
+# and assemble the changelog.
+builds:
+  - skip: true
+
+changelog:
+  sort: asc
+  use: github
+  # The first release has no previous tag, so goreleaser falls back to the git
+  # changelog, whose default entry embeds the committer name and email. Render
+  # just the commit subject instead.
+  format: '{{ .Message }}'
+  filters:
+    exclude:
+      - '^docs:'
+      - '^test:'
+      - '^chore:'
+  groups:
+    - title: New Features
+      regexp: '^.*feat[:(].*$'
+      order: 0
+    - title: Bug Fixes
+      regexp: '^.*fix[:(].*$'
+      order: 1
+    - title: Others
+      order: 999
