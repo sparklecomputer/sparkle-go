@@ -27,7 +27,9 @@ const (
 	EventAll EventType = "*"
 )
 
-// Event is one event, the same on a stream and as a webhook's body.
+// Event is one event, the same on the organization's stream and as a webhook's body. A conversation's own
+// stream, which you may relay to a web page, leaves out your metadata: [Moment] has no Conversation there,
+// and [ConversationEnded] has its Conversation's Metadata empty.
 type Event struct {
 	// ID stays the same on every retry and replay, and on the stream and webhooks alike: use it to drop
 	// repeats.
@@ -59,6 +61,7 @@ type Event struct {
 
 // ConversationEnded is the data of conversation.ended, sent after the conversation's last moment.
 type ConversationEnded struct {
+	// Conversation has empty Metadata on the conversation's own stream.
 	Conversation Conversation        `json:"conversation"`
 	Summary      ConversationSummary `json:"summary"`
 	Reason       EndReason           `json:"reason"`

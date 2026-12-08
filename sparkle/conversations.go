@@ -398,7 +398,20 @@ type Moment struct {
 	Classifier string `json:"classifier"`
 	// Definition is the custom moment it was detected as; nil for a built-in kind.
 	Definition *MomentDefinition `json:"definition"`
-	CreatedAt  time.Time         `json:"created_at"`
+	// Conversation is the call it is from, on webhooks and the organization's stream. It is nil on the
+	// conversation's own stream, which you may relay to a web page, and in listings.
+	Conversation *MomentConversation `json:"conversation,omitzero"`
+	CreatedAt    time.Time           `json:"created_at"`
+}
+
+// MomentConversation is what a moment.detected event says about the moment's conversation.
+type MomentConversation struct {
+	// Title is empty when the conversation was created without one.
+	Title string `json:"title"`
+	// Metadata is your own data. Its numbers are float64, so keep 64-bit IDs in it as strings.
+	Metadata map[string]any `json:"metadata"`
+	// URL is its page in the dashboard, for people signed in to your organization.
+	URL string `json:"url"`
 }
 
 // MomentSpeaker is who said a moment.
@@ -488,18 +501,18 @@ func (s *AudioService) CreateSession(
 	return call[AudioSession](ctx, s.client, http.MethodPost, path, nil, params, opts)
 }
 
-// ConversationDelivery is a webhook delivery of one of a conversation's events.
+// ConversationDelivery is a delivery of one of a conversation's events.
 type ConversationDelivery struct {
 	WebhookDelivery
-	// URLHost is the host of the subscription's URL, with its port when it names one.
+	// URLHost is the host of the webhook's or destination's URL, with its port when it names one.
 	URLHost string `json:"url_host"`
 }
 
-// ConversationDeliveryService lists the webhook deliveries of a conversation's events.
+// ConversationDeliveryService lists the deliveries of a conversation's events.
 type ConversationDeliveryService struct{ client *Client }
 
-// List yields the deliveries of the conversation's events, newest first, to the organization's
-// subscriptions and to its own webhook.
+// List yields the deliveries of the conversation's events, newest first, to the organization's webhooks
+// and http destinations, and to its own webhook.
 func (s *ConversationDeliveryService) List(
 	ctx context.Context, conversationID string, params *ListParams, opts ...RequestOption,
 ) iter.Seq2[ConversationDelivery, error] {

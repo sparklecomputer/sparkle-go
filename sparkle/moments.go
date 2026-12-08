@@ -217,6 +217,7 @@ type EvaluationStats struct {
 // MomentService calls the custom moment operations.
 type MomentService struct {
 	Templates *MomentTemplateService
+	Packs     *MomentPackService
 	Versions  *MomentVersionService
 	Fires     *MomentFireService
 	client    *Client
@@ -294,14 +295,21 @@ func (s *MomentService) evaluate(
 // CustomMomentTemplate is a ready-made custom moment.
 type CustomMomentTemplate struct {
 	// Name is what Enable takes, and the name of the custom moment it creates.
-	Name          string         `json:"name"`
-	Label         string         `json:"label"`
-	Color         Color          `json:"color"`
-	When          string         `json:"when"`
-	NotWhen       string         `json:"not_when"`
-	Examples      MomentExamples `json:"examples"`
-	Timing        Timing         `json:"timing"`
-	MinConfidence float64        `json:"min_confidence"`
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	Color Color  `json:"color"`
+	// Description says what it catches, in one line.
+	Description string `json:"description"`
+	// Example is a line it catches.
+	Example string `json:"example"`
+	// IncludedInPlan is whether your plan can enable it. When false, When, NotWhen, Examples and
+	// MinConfidence are empty.
+	IncludedInPlan bool           `json:"included_in_plan"`
+	When           string         `json:"when"`
+	NotWhen        string         `json:"not_when"`
+	Examples       MomentExamples `json:"examples"`
+	Timing         Timing         `json:"timing"`
+	MinConfidence  float64        `json:"min_confidence"`
 	// CustomMomentID and Status are those of the organization's custom moment of this name; nil until it
 	// has one.
 	CustomMomentID *string             `json:"custom_moment_id"`
@@ -322,10 +330,53 @@ func (s *MomentTemplateService) List(ctx context.Context, opts ...RequestOption)
 }
 
 // Enable creates the organization's custom moment from a template, live at once. It is a 409 when the
-// organization already has a custom moment of that name.
+// organization already has a custom moment of that name. One your plan doesn't include is refused with the
+// code plan.capability_required.
 func (s *MomentTemplateService) Enable(ctx context.Context, name string, opts ...RequestOption) (*CustomMoment, error) {
 	path := endpoint("moments", "templates", name, "enable")
 	return call[CustomMoment](ctx, s.client, http.MethodPost, path, nil, nil, opts)
+}
+
+// MomentPack is a set of templates for one kind of call, enabled together.
+type MomentPack struct {
+	// Name is what Enable takes.
+	Name  string `json:"name"`
+	Label string `json:"label"`
+	// Description says what it catches, in one line.
+	Description string `json:"description"`
+	// IncludedInPlan is whether your plan can enable it. The meetings pack is on every plan.
+	IncludedInPlan bool                   `json:"included_in_plan"`
+	Moments        []CustomMomentTemplate `json:"moments"`
+}
+
+// EnabledMomentPack is what enabling a pack did.
+type EnabledMomentPack struct {
+	// Enabled are the custom moments it created, live now.
+	Enabled []CustomMoment `json:"enabled"`
+	// Kept are those the organization already had, left as they were: one that is a draft or disabled
+	// still isn't running.
+	Kept []CustomMoment `json:"kept"`
+}
+
+// MomentPackService calls the pack operations.
+type MomentPackService struct{ client *Client }
+
+// List returns every pack, those your plan doesn't include too.
+func (s *MomentPackService) List(ctx context.Context, opts ...RequestOption) ([]MomentPack, error) {
+	var list struct {
+		Packs []MomentPack `json:"packs"`
+	}
+	err := s.client.do(ctx, http.MethodGet, endpoint("moments", "packs"), nil, nil, &list, opts)
+	return list.Packs, err
+}
+
+// Enable creates the custom moments of a pack that the organization doesn't have yet, live at once.
+// Enabling a pack again changes nothing. When the new ones don't all fit the plan's custom moments, or
+// the 25 an organization can have live, it creates none and returns an error.
+// A pack your plan doesn't include is refused with the code plan.capability_required.
+func (s *MomentPackService) Enable(ctx context.Context, name string, opts ...RequestOption) (*EnabledMomentPack, error) {
+	path := endpoint("moments", "packs", name, "enable")
+	return call[EnabledMomentPack](ctx, s.client, http.MethodPost, path, nil, nil, opts)
 }
 
 // VersionStatus is whether a custom moment's version runs.

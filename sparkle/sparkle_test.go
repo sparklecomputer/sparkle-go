@@ -221,8 +221,18 @@ func TestParamsTellAbsentFromZero(t *testing.T) {
 		{"no webhook field", UpdateWebhookParams{}, `{}`},
 		{
 			"emptied webhook fields, and a null of the caller's own",
-			UpdateWebhookParams{IsActive: Ptr(false), Events: []EventType{}, Metadata: map[string]any{"owner": nil}},
-			`{"events":[],"is_active":false,"metadata":{"owner":null}}`,
+			UpdateWebhookParams{
+				IsActive: Ptr(false), Events: []EventType{}, MomentKinds: []string{}, Metadata: map[string]any{"owner": nil},
+			},
+			`{"events":[],"moment_kinds":[],"is_active":false,"metadata":{"owner":null}}`,
+		},
+		{"no destination field, headers left as they are", UpdateDestinationParams{}, `{}`},
+		{
+			"emptied destination fields, headers removed",
+			UpdateDestinationParams{
+				Name: Ptr(""), MinConfidence: Ptr(0.0), IncludeImports: Ptr(false), Headers: map[string]string{}, Body: Ptr(""),
+			},
+			`{"name":"","min_confidence":0,"include_imports":false,"headers":{},"body":""}`,
 		},
 		{"no custom moment field", UpdateCustomMomentParams{}, `{}`},
 		{

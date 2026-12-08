@@ -17,6 +17,9 @@ type WebhookSubscription struct {
 	Environment Environment `json:"environment"`
 	URL         string      `json:"url"`
 	Events      []EventType `json:"events"`
+	// MomentKinds are the kinds it receives moment.detected for, custom moments' names among them; empty
+	// is every kind, custom moments added later included.
+	MomentKinds []string `json:"moment_kinds"`
 	// IsActive is false when the subscription was switched off, or paused by Sparkle.
 	IsActive bool           `json:"is_active"`
 	Metadata map[string]any `json:"metadata,omitzero"`
@@ -39,6 +42,9 @@ type CreateWebhookParams struct {
 	URL string `json:"url"`
 	// Events are the events it receives, or EventAll alone.
 	Events []EventType `json:"events,omitzero"`
+	// MomentKinds limit moment.detected to these kinds, custom moments' names among them; empty sends
+	// every kind. They need EventMomentDetected or EventAll in Events, and don't limit the other events.
+	MomentKinds []string `json:"moment_kinds,omitzero"`
 	// Environment is the API key's when empty, and can't be the other one. A personal access token has
 	// to name it.
 	Environment Environment    `json:"environment,omitzero"`
@@ -57,6 +63,9 @@ type UpdateWebhookParams struct {
 	// URL gets a webhook.ping when it changes.
 	URL    *string     `json:"url,omitzero"`
 	Events []EventType `json:"events,omitzero"`
+	// MomentKinds replace the current ones. An empty list goes back to every kind; nil leaves them as they
+	// are.
+	MomentKinds []string `json:"moment_kinds,omitzero"`
 	// IsActive turns deliveries on or off. True re-enables a paused subscription; its skipped deliveries
 	// stay skipped until Deliveries.ReplaySkipped.
 	IsActive *bool          `json:"is_active,omitzero"`
@@ -76,7 +85,8 @@ type WebhookSecret struct {
 	Secret string `json:"secret,omitzero"`
 }
 
-// WebhookTestResult is what a subscription's URL answered to a webhook.ping.
+// WebhookTestResult is what a subscription's URL answered to a webhook.ping, or an http destination's to
+// a made-up moment.
 type WebhookTestResult struct {
 	// Success reports whether it answered 2xx.
 	Success bool `json:"success"`
@@ -161,15 +171,20 @@ const (
 	DeliverySkipped DeliveryStatus = "skipped"
 )
 
-// WebhookDelivery is one event sent to one subscription.
+// WebhookDelivery is one event sent to one subscription or http destination.
 type WebhookDelivery struct {
-	ID             string         `json:"id"`
+	ID string `json:"id"`
+	// SubscriptionID is the destination's ID on an http destination's delivery.
 	SubscriptionID string         `json:"subscription_id"`
 	EventType      EventType      `json:"event_type"`
 	Status         DeliveryStatus `json:"status"`
-	// Payload is the body sent, an [Event] as JSON.
-	Payload      json.RawMessage `json:"payload"`
-	AttemptCount int             `json:"attempt_count"`
+	// Payload is an [Event] as JSON: the body a webhook is sent, and what an http destination's Body is
+	// filled from.
+	Payload json.RawMessage `json:"payload"`
+	// Body is the JSON an http destination is sent, its placeholders filled in. Empty on a webhook's
+	// delivery, and while nothing could be sent.
+	Body         string `json:"body,omitzero"`
+	AttemptCount int    `json:"attempt_count"`
 	// HTTPStatus and DurationMS are the last attempt's; HTTPStatus is nil when it got no response.
 	HTTPStatus *int `json:"http_status,omitzero"`
 	DurationMS *int `json:"duration_ms,omitzero"`

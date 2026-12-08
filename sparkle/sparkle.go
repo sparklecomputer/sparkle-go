@@ -48,9 +48,11 @@ type Client struct {
 	Conversations *ConversationService
 	// Moments holds the custom moments: moment types written in plain English. The moments detected in
 	// a conversation are under Conversations.Moments.
-	Moments     *MomentService
-	Webhooks    *WebhookService
-	Connections *ConnectionService
+	Moments  *MomentService
+	Webhooks *WebhookService
+	// Destinations send moments to Slack, Zapier, n8n or any API that takes JSON.
+	Destinations *DestinationService
+	Connections  *ConnectionService
 	// Events follows every test conversation of the organization at once, for development.
 	Events        *EventService
 	Me            *MeService
@@ -146,11 +148,13 @@ func New(opts ...ClientOption) (*Client, error) {
 	}
 	c.Moments = &MomentService{
 		Templates: &MomentTemplateService{c},
+		Packs:     &MomentPackService{c},
 		Versions:  &MomentVersionService{c},
 		Fires:     &MomentFireService{c},
 		client:    c,
 	}
 	c.Webhooks = &WebhookService{Deliveries: &WebhookDeliveryService{c}, client: c}
+	c.Destinations = &DestinationService{Deliveries: &DestinationDeliveryService{c}, client: c}
 	c.Connections = &ConnectionService{
 		Events:   &ConnectionEventService{c},
 		Payloads: &ConnectionPayloadService{c},

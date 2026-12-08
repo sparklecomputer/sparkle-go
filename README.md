@@ -126,6 +126,17 @@ wrong or more than 5 minutes old is `sparkle.ErrInvalidSignature`. For a body yo
 
 An event can arrive more than once, retried or replayed: drop an `event.ID` you already handled.
 
+A webhook gets every kind of moment unless you choose some:
+
+```go
+client.Webhooks.Update(ctx, id, sparkle.UpdateWebhookParams{
+	MomentKinds: []string{sparkle.KindDecision, "pricing_objection"}, // []string{} goes back to every kind
+})
+```
+
+Its other events still arrive. To check that you have all of an ended call's moments, add up
+`Summary.MomentsByKind` for the kinds you chose: `Summary.MomentsCount` counts every kind.
+
 ## Events
 
 `event.Data` depends on `event.Type`:
@@ -139,6 +150,19 @@ An event can arrive more than once, retried or replayed: drop an `event.ID` you 
 | `webhook.ping`         | `*sparkle.WebhookPing`                                                             |
 | `stream.reset`         | `*sparkle.StreamReset`: the organization's stream missed events no longer held     |
 | any other              | `json.RawMessage`: an event type newer than this version of the SDK                |
+
+On webhooks and the organization's stream, a moment also has its call's title, your metadata and a link
+that opens the call in the dashboard:
+
+```go
+if moment, ok := event.Data.(*sparkle.Moment); ok && moment.Conversation != nil {
+	call := moment.Conversation
+	fmt.Println(call.Title, call.Metadata["lead_id"], call.URL)
+}
+```
+
+A conversation's own stream leaves your metadata out, since you may relay it to a web page:
+`moment.Conversation` is nil there, and the `Conversation` in `conversation.ended` has empty `Metadata`.
 
 `event.Raw` is the whole event as it arrived, with any field the SDK doesn't know. Store or forward it
 rather than a re-encoded event.
@@ -173,6 +197,7 @@ one a `default`.
 | `Moments.Versions.StopShadow(ctx, id, n)`                           | `DELETE /moments/{id}/versions/{n}/shadow`           |
 | `Moments.Fires.List(ctx, id, params)`                               | `GET /moments/{id}/fires`                            |
 | `Moments.Templates.List(ctx)`, `Enable(ctx, name)`                  | `/moments/templates`                                 |
+| `Moments.Packs.List(ctx)`, `Enable(ctx, name)`                      | `/moments/packs`                                     |
 | `Webhooks.Create(ctx, params)`                                      | `POST /webhooks`                                     |
 | `Webhooks.Get(ctx, id)`, `Update(ctx, id, params)`, `Delete(ctx, id)` | `/webhooks/{id}`                                   |
 | `Webhooks.List(ctx, params)`                                        | `GET /webhooks`                                      |
@@ -181,6 +206,13 @@ one a `default`.
 | `Webhooks.Deliveries.List(ctx, webhookID, params)`                  | `GET /webhooks/{id}/deliveries`                      |
 | `Webhooks.Deliveries.Replay(ctx, webhookID, deliveryID)`            | `POST /webhooks/{id}/deliveries/{deliveryId}/replay` |
 | `Webhooks.Deliveries.ReplaySkipped(ctx, webhookID)`                 | `POST /webhooks/{id}/deliveries/replay-skipped`      |
+| `Destinations.Create(ctx, params)`                                  | `POST /destinations`                                 |
+| `Destinations.Get(ctx, id)`, `Update(ctx, id, params)`, `Delete(ctx, id)` | `/destinations/{id}`                           |
+| `Destinations.List(ctx, params)`                                    | `GET /destinations`                                  |
+| `Destinations.Test(ctx, id)`                                        | `POST /destinations/{id}/test`                       |
+| `Destinations.Deliveries.List(ctx, destinationID, params)`          | `GET /destinations/{id}/deliveries`                  |
+| `Destinations.Deliveries.Replay(ctx, destinationID, deliveryID)`    | `POST /destinations/{id}/deliveries/{deliveryId}/replay` |
+| `Destinations.Deliveries.ReplaySkipped(ctx, destinationID)`         | `POST /destinations/{id}/deliveries/replay-skipped`  |
 | `Connections.Create(ctx, params)`                                   | `POST /connections`                                  |
 | `Connections.Get(ctx, id)`, `Update(ctx, id, params)`, `Delete(ctx, id)` | `/connections/{id}`                             |
 | `Connections.List(ctx, params)`                                     | `GET /connections`                                   |
@@ -210,6 +242,39 @@ client.Webhooks.Update(ctx, id, sparkle.UpdateWebhookParams{
 
 Slices work like maps. Parameters that may be left out altogether, such as a listing's, are passed as
 pointers: pass `nil` for none.
+
+## Destinations
+
+A destination sends the moments you choose straight to Slack, Zapier, n8n or any API that takes JSON,
+with no server of yours in between:
+
+```go
+destination, err := client.Destinations.Create(ctx, sparkle.CreateDestinationParams{
+	Name:          "CRM notes",
+	URL:           "https://api.yourcrm.com/notes",
+	MomentKinds:   []string{sparkle.KindDecision, "pricing_objection"},
+	MinConfidence: 0.8,
+	Headers:       map[string]string{"Authorization": "Bearer …"},
+	Body:          `{"lead": "{{conversation.metadata.lead_id}}", "note": "{{moment.title}}"}`,
+})
+// ...
+result, err := client.Destinations.Test(ctx, destination.ID) // sends a made-up moment now
+```
+
+The placeholders are filled in from each moment and its call. When a call doesn't have a piece of
+metadata you use, nothing is sent, and the delivery in `Destinations.Deliveries.List` says what was
+missing. Leave out `Body` to send the standard `moment.detected` event. For Slack, set `Preset` to
+`sparkle.DestinationPresetSlack` and leave out `Body` to get a ready-made message.
+
+Header values can't be read back, so an update replaces all of them:
+
+```go
+client.Destinations.Update(ctx, destination.ID, sparkle.UpdateDestinationParams{
+	Headers: map[string]string{}, // removes them all; nil leaves them as they are
+})
+```
+
+`Destinations.List` and `Get` return webhooks too. Create and change those with `client.Webhooks`.
 
 ## Custom moments
 
@@ -251,7 +316,19 @@ _, err = client.Moments.Update(ctx, moment.ID, sparkle.UpdateCustomMomentParams{
 ```
 
 A ready-made one skips both steps: `client.Moments.Templates.List(ctx)` returns them, and
-`client.Moments.Templates.Enable(ctx, "pricing_objection")` creates it live.
+`client.Moments.Templates.Enable(ctx, "risk_or_blocker")` creates it live.
+
+A pack enables all the ready-made ones for one kind of call. `client.Moments.Packs.List(ctx)` returns the
+packs:
+
+```go
+pack, err := client.Moments.Packs.Enable(ctx, "meetings")
+// pack.Enabled are live now; pack.Kept you already had, and they stay as they were
+```
+
+The meetings pack and its moments are on every plan, the others on paid plans. Where `IncludedInPlan` is
+false, you still get a `Description` and, for each moment, an `Example`. Its wording comes empty, and
+enabling it fails with the code `plan.capability_required`.
 
 **Shadow version 2.** Changing the wording, timing or bar makes a new version while the live one keeps
 running. Run version 2 in shadow beside it: its moments are kept for the comparison and never sent to
@@ -298,8 +375,8 @@ page, err := client.Conversations.ListPage(ctx, nil)
 next := page.NextCursor() // the ListParams Cursor of the next page, empty on the last one
 ```
 
-Templates, versions, and a connection's events and payloads aren't paged: their `List` returns them
-all at once.
+Templates, packs, versions, and a connection's events and payloads aren't paged: their `List` returns
+them all at once.
 
 ## Errors
 

@@ -5,6 +5,27 @@ import (
 	"testing"
 )
 
+func TestMomentDetectedHasItsConversationOnlyWhenSent(t *testing.T) {
+	const url = "https://app.sparkle.ai/conversations/cnv_1"
+	for _, sent := range []string{
+		"", `,"conversation":{"title":"Acme renewal","metadata":{"lead_id":"L-42"},"url":"` + url + `"}`,
+	} {
+		var event Event
+		if err := json.Unmarshal([]byte(`{"type":"moment.detected","data":{"id":"mom_1"`+sent+`}}`), &event); err != nil {
+			t.Fatal(err)
+		}
+		moment, ok := event.Data.(*Moment)
+		if !ok {
+			t.Fatalf("got data %T", event.Data)
+		}
+		call := moment.Conversation
+		if (call != nil) != (sent != "") ||
+			call != nil && (call.Title != "Acme renewal" || call.Metadata["lead_id"] != "L-42" || call.URL != url) {
+			t.Errorf("got conversation %+v from %q", call, sent)
+		}
+	}
+}
+
 // The API adds to what it sends without a new version: this SDK must read what it doesn't know yet.
 func TestEventsFromANewerAPI(t *testing.T) {
 	t.Run("an event type", func(t *testing.T) {

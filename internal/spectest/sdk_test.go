@@ -27,6 +27,7 @@ var (
 		Text: "I'll send the notes tonight.",
 	}}
 	metadata   = map[string]any{"account": "acme"}
+	headers    = map[string]string{"Authorization": "Bearer 1"}
 	examples   = &sparkle.MomentExamples{Fire: []string{"That's over budget."}, Skip: []string{"What does it cost?"}}
 	definition = sparkle.CreateCustomMomentParams{
 		Name: "pricing_objection", When: "The customer pushes back on price.", NotWhen: "Price is only mentioned.",
@@ -178,6 +179,13 @@ var calls = map[string]func(context.Context, *sparkle.Client) (any, error){
 	"enableCustomMomentTemplate": func(ctx context.Context, c *sparkle.Client) (any, error) {
 		return c.Moments.Templates.Enable(ctx, "pricing_objection")
 	},
+	"listMomentPacks": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		packs, err := c.Moments.Packs.List(ctx)
+		return map[string]any{"packs": packs}, err
+	},
+	"enableMomentPack": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Moments.Packs.Enable(ctx, "insurance")
+	},
 	"listCustomMomentVersions": func(ctx context.Context, c *sparkle.Client) (any, error) {
 		return c.Moments.Versions.List(ctx, "mdef_1", &sparkle.ListVersionsParams{Since: since})
 	},
@@ -202,7 +210,7 @@ var calls = map[string]func(context.Context, *sparkle.Client) (any, error){
 	"createWebhookSubscription": func(ctx context.Context, c *sparkle.Client) (any, error) {
 		return c.Webhooks.Create(ctx, sparkle.CreateWebhookParams{
 			URL: "https://example.com/sparkle", Events: []sparkle.EventType{sparkle.EventAll},
-			Environment: sparkle.EnvironmentTest, Metadata: metadata,
+			MomentKinds: []string{sparkle.KindDecision}, Environment: sparkle.EnvironmentTest, Metadata: metadata,
 		})
 	},
 	"getWebhookSubscription": func(ctx context.Context, c *sparkle.Client) (any, error) {
@@ -211,7 +219,7 @@ var calls = map[string]func(context.Context, *sparkle.Client) (any, error){
 	"updateWebhookSubscription": func(ctx context.Context, c *sparkle.Client) (any, error) {
 		return c.Webhooks.Update(ctx, "whs_1", sparkle.UpdateWebhookParams{
 			URL: sparkle.Ptr("https://example.com/new"), Events: []sparkle.EventType{sparkle.EventMomentDetected},
-			IsActive: sparkle.Ptr(false), Metadata: metadata,
+			MomentKinds: []string{sparkle.KindDecision}, IsActive: sparkle.Ptr(false), Metadata: metadata,
 		})
 	},
 	"deleteWebhookSubscription": func(ctx context.Context, c *sparkle.Client) (any, error) {
@@ -231,6 +239,43 @@ var calls = map[string]func(context.Context, *sparkle.Client) (any, error){
 	},
 	"replaySkippedWebhookDeliveries": func(ctx context.Context, c *sparkle.Client) (any, error) {
 		return c.Webhooks.Deliveries.ReplaySkipped(ctx, "whs_1")
+	},
+
+	"listDestinations": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Destinations.ListPage(ctx, page)
+	},
+	"createDestination": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Destinations.Create(ctx, sparkle.CreateDestinationParams{
+			URL: "https://example.com/hook", MomentKinds: []string{sparkle.KindDecision}, Kind: sparkle.DestinationHTTP,
+			Preset: sparkle.DestinationPresetSlack, Name: "Sales alerts", Environment: sparkle.EnvironmentTest,
+			MinConfidence: 0.8, IncludeImports: true, Headers: headers, Body: `{"text":"{{moment.title}}"}`,
+			IsActive: sparkle.Ptr(false),
+		})
+	},
+	"getDestination": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Destinations.Get(ctx, "whs_1")
+	},
+	"updateDestination": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Destinations.Update(ctx, "whs_1", sparkle.UpdateDestinationParams{
+			URL: sparkle.Ptr("https://example.com/new"), MomentKinds: []string{sparkle.KindDecision},
+			Name: sparkle.Ptr("Sales alerts"), MinConfidence: sparkle.Ptr(0.0), IncludeImports: sparkle.Ptr(false),
+			Headers: headers, Body: sparkle.Ptr(""), IsActive: sparkle.Ptr(true),
+		})
+	},
+	"deleteDestination": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return nil, c.Destinations.Delete(ctx, "whs_1")
+	},
+	"testDestination": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Destinations.Test(ctx, "whs_1")
+	},
+	"listDestinationDeliveries": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Destinations.Deliveries.ListPage(ctx, "whs_1", page)
+	},
+	"replayDestinationDelivery": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Destinations.Deliveries.Replay(ctx, "whs_1", "whd_1")
+	},
+	"replaySkippedDestinationDeliveries": func(ctx context.Context, c *sparkle.Client) (any, error) {
+		return c.Destinations.Deliveries.ReplaySkipped(ctx, "whs_1")
 	},
 
 	"openEventStream": func(ctx context.Context, c *sparkle.Client) (any, error) {

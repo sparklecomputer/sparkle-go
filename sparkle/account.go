@@ -114,8 +114,11 @@ type PlanBonus struct {
 // PlanCapabilities are what a plan includes beside its limits.
 type PlanCapabilities struct {
 	// MeteredOverage bills live minutes past the included ones instead of refusing them.
-	MeteredOverage    bool `json:"metered_overage"`
-	ShadowMode        bool `json:"shadow_mode"`
+	MeteredOverage bool `json:"metered_overage"`
+	ShadowMode     bool `json:"shadow_mode"`
+	// MomentPacks is whether every template and pack can be enabled. Without it, only the meetings pack
+	// and its templates can.
+	MomentPacks       bool `json:"moment_packs"`
 	SLA               bool `json:"sla"`
 	PrivateDeployment bool `json:"private_deployment"`
 	CustomDataTerms   bool `json:"custom_data_terms"`
